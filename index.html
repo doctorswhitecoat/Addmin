@@ -44,7 +44,7 @@ Q.forEach(q=>{const k=q.subject+"|"+q.chapter;const e=m[k]??={s:q.subject,c:q.ch
 let old={};try{const o=await getDoc(doc(db,"settings","qIndex"));if(o.exists())(o.data().chapters||[]).forEach(x=>{old[x.s+"|"+x.c]=x})}catch(e){}
 const enc=new TextEncoder(),parts=(list)=>{const out=[];let cur=[],bytes=0;list.forEach(q=>{const it={q:q.question,o:q.options,c:q.correct,e:q.explanation||""},b=enc.encode(JSON.stringify(it)).length;if(cur.length&&bytes+b>600000){out.push(cur);cur=[];bytes=0}cur.push(it);bytes+=b});if(cur.length)out.push(cur);return out};
 const writes=[],keep=new Set(),chapters=[];
-for(const e of Object.values(m).sort((x,y)=>(x.s+x.c).localeCompare(y.s+y.c))){e.L.sort((x,y)=>String(x.id).localeCompare(String(y.id)));
+for(const e of Object.values(m).sort((x,y)=>(x.s+x.c).localeCompare(y.s+y.c,undefined,{numeric:true,sensitivity:"base"}))){e.L.sort((x,y)=>String(x.id).localeCompare(String(y.id)));
 const full=parts(e.L),prev=parts(e.L.filter(q=>q.preview)),h=cyrb(JSON.stringify([full,prev])),base=cyrb(e.s+"|"+e.c),b=full.map((_,i)=>"f"+base+"_"+i),pb=prev.map((_,i)=>"p"+base+"_"+i),o=old[e.s+"|"+e.c];
 if(!(o&&o.h===h&&Array.isArray(o.b)&&Array.isArray(o.pb)&&o.b.join()===b.join()&&o.pb.join()===pb.join())){
 full.forEach((qs,i)=>writes.push([b[i],{status:"published",preview:false,subject:e.s,chapter:e.c,part:i,parts:full.length,qs,at:Timestamp.now()}]));
@@ -56,7 +56,7 @@ for(const x of Object.values(old))for(const id of(x.b||[]).concat(x.pb||[]))if(!
 out.push(Q.length+" questions ("+writes.length+" bundles updated)")}
 if(w==="all"||w==="i"){const I=await all("items",where("status","==","published")),items=I.map(x=>({id:x.id,sec:x.section,s:x.subject,c:x.chapter,t:x.title,k:x.kind==="pdf"?"pdf":"text",o:x.order||0,pv:!!x.preview,ch:x.chunks||0}));
 if(JSON.stringify(items).length>900000)throw new Error("Item index too large");await setDoc(doc(db,"settings","iIndex"),{items,total:items.length,at:Timestamp.now()});out.push(items.length+" study items")}
-if(w==="all"||w==="t"){const Tt=await all("tests",where("status","==","published")),ord={chapter:0,quarter:1,mock:2,flp:3},tests=Tt.map(x=>({id:x.id,t:x.title||"",ty:x.type,q:x.quarter||0,s:x.subject||"",n:(x.questions||[]).length,d:x.duration||30,ng:x.negative||0,pv:!!x.preview})).sort((p,q)=>((ord[p.ty]??9)-(ord[q.ty]??9))||p.q-q.q||p.t.localeCompare(q.t));
+if(w==="all"||w==="t"){const Tt=await all("tests",where("status","==","published")),ord={chapter:0,quarter:1,mock:2,flp:3},tests=Tt.map(x=>({id:x.id,t:x.title||"",ty:x.type,q:x.quarter||0,s:x.subject||"",n:(x.questions||[]).length,d:x.duration||30,ng:x.negative||0,pv:!!x.preview})).sort((p,q)=>((ord[p.ty]??9)-(ord[q.ty]??9))||p.q-q.q||p.t.localeCompare(q.t,undefined,{numeric:true,sensitivity:"base"}));
 if(JSON.stringify(tests).length>900000)throw new Error("Test index too large");await setDoc(doc(db,"settings","tIndex"),{tests,total:tests.length,at:Timestamp.now()});out.push(tests.length+" tests")}
 return out.join(", ")}
 const idxT={};const schedIdx=w=>{clearTimeout(idxT[w]);idxT[w]=setTimeout(async()=>{try{toast("Student index updated: "+await rebuildIdx(w))}catch(e){toast("Index update failed. Use Settings, Rebuild index.",1)}},1500)};
